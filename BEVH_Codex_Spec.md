@@ -4,7 +4,11 @@
 
 `bevh` — Bare-metal Event-driven Hybrid framework
 
-## Goal
+## Lifecycle contract (v0.3.0)
+
+Initialize each context successfully before exposing it to main or ISR callers. No prior zeroing or runtime lifecycle flag is required. Reinitialization is a destructive reset permitted only when all users are quiescent; a failed init may partially change state and must be retried before use. Critical hooks are validated once and immutable while in use. Do not copy live contexts or modify internal members. All caller buffers must remain valid, correctly aligned, non-overlapping and exclusively owned for the context lifetime.
+
+# Goal
 
 Build a small, portable C framework for bare-metal embedded projects. The framework must provide a reusable event-driven execution core that can be used on any MCU and any bare-metal project without depending on STM32, HAL, LL, CMSIS, FreeRTOS, or any project-specific peripheral.
 
@@ -216,7 +220,7 @@ Define framework version macros:
 
 ```c
 #define BEVH_VERSION_MAJOR    0u
-#define BEVH_VERSION_MINOR    1u
+#define BEVH_VERSION_MINOR    3u
 #define BEVH_VERSION_PATCH    0u
 ```
 
@@ -334,7 +338,7 @@ All settings must be override-friendly:
 #endif
 
 #ifndef BEVH_RUN_MAX_EVENTS_PER_CALL
-#define BEVH_RUN_MAX_EVENTS_PER_CALL 0u
+#define BEVH_RUN_MAX_EVENTS_PER_CALL 4u
 #endif
 ```
 
@@ -476,7 +480,6 @@ typedef struct {
     volatile bevh_count_t count;
     volatile uint32_t overflow_count;
     bevh_count_t max_used;
-    bool initialized;
     bevh_critical_t critical;
 } bevh_event_queue_t;
 ```
@@ -514,7 +517,7 @@ uint32_t bevh_event_queue_overflow_count(const bevh_event_queue_t *q);
 - No dynamic allocation.
 - No blocking.
 - Queue capacity must be a power of two.
-- Queue objects must be zero-initialized before the first init call.
+- Queue objects must be successfully initialized before operational use; prior zeroing is unnecessary.
 - If queue is full, increment `overflow_count` and return `BEVH_ERR_FULL`.
 - `push_isr` must be safe to call from ISR.
 - `pop` is intended for main context.
@@ -559,7 +562,6 @@ typedef struct {
     bevh_handler_entry_t *handlers;
     bevh_count_t capacity;
     bevh_count_t count;
-    bool initialized;
 } bevh_dispatcher_t;
 ```
 
@@ -662,7 +664,6 @@ typedef struct {
     bevh_timer_t *timers;
     bevh_count_t capacity;
     bevh_event_queue_t *queue;
-    bool initialized;
 } bevh_timer_mgr_t;
 ```
 
@@ -740,7 +741,6 @@ typedef struct {
     bevh_dispatcher_t dispatcher;
     bevh_timer_mgr_t timer_mgr;
 
-    bool initialized;
 } bevh_t;
 ```
 
@@ -1126,11 +1126,11 @@ firmware/
 
 # Coding Style Requirements
 
-1. Use clear C99-compatible code.
+1. Use clear C11-compatible code.
 2. Use `static` for internal functions.
 3. Validate all public pointer arguments.
 4. Return `BEVH_ERR_NULL` for NULL pointer arguments.
-5. Return `BEVH_ERR_NOT_INITIALIZED` when an object is used before init.
+5. Successful initialization is a caller precondition. The two legacy lifecycle statuses are reserved and never returned.
 6. Avoid hidden global state.
 7. Prefer user-supplied buffers.
 8. Keep ISR-safe functions short.

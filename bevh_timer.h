@@ -186,10 +186,11 @@ typedef struct {
  * The manager uses a user-supplied fixed-size timer array and posts expiration
  * events into a user-supplied BEVH event queue.
  *
- * A timer manager object must be zero-initialized before the first call to
- * @ref bevh_timer_mgr_init. Static storage duration objects satisfy this
- * requirement automatically. Stack or dynamically supplied objects must be
- * cleared by the application before first initialization.
+ * @pre Call @ref bevh_timer_mgr_init successfully before using any operational API.
+ * No prior zero-initialization is required. Initialization/reinitialization
+ * requires exclusive access and resets module state. On failure, do not use
+ * the object until initialization succeeds. Storage and configuration must
+ * remain valid as documented; do not mutate internal members or copy live contexts.
  */
 typedef struct {
     /**
@@ -210,17 +211,13 @@ typedef struct {
      */
     bevh_count_t capacity;
 
-    /**
-     * @brief True after successful initialization.
-     */
-    bool initialized;
 } bevh_timer_mgr_t;
 
 /**
  * @brief Initialize a timer manager.
  *
- * The timer manager object must be zero-initialized before the first
- * initialization attempt. The timer buffer is reset during initialization.
+ * The timer buffer is reset during initialization. The queue must already
+ * have been initialized successfully and remain valid for the manager lifetime.
  *
  * @param mgr Timer manager object to initialize.
  * @param timers User-supplied timer buffer.
@@ -230,8 +227,6 @@ typedef struct {
  * @retval BEVH_OK Timer manager initialized successfully.
  * @retval BEVH_ERR_NULL @p mgr, @p timers, or @p queue was NULL.
  * @retval BEVH_ERR_INVALID_ARG @p capacity was zero.
- * @retval BEVH_ERR_INVALID_CONFIG @p queue was not initialized.
- * @retval BEVH_ERR_ALREADY_INITIALIZED @p mgr was already initialized.
  */
 bevh_status_t bevh_timer_mgr_init(bevh_timer_mgr_t *mgr, bevh_timer_t *timers, bevh_count_t capacity, bevh_event_queue_t *queue);
 
@@ -250,7 +245,6 @@ bevh_status_t bevh_timer_mgr_init(bevh_timer_mgr_t *mgr, bevh_timer_t *timers, b
  *
  * @retval BEVH_OK Timer was started.
  * @retval BEVH_ERR_NULL @p mgr or @p cfg was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p mgr was not initialized.
  * @retval BEVH_ERR_INVALID_ARG @c cfg->timer_id was @ref BEVH_TIMER_ID_NONE,
  *         @c cfg->delay_ticks was zero when zero-delay timers are disabled,
  *         @c cfg requested a zero-delay periodic timer, or @c cfg->event_id was
@@ -270,7 +264,6 @@ bevh_status_t bevh_timer_start(bevh_timer_mgr_t *mgr, const bevh_timer_config_t 
  *
  * @retval BEVH_OK Timer was stopped.
  * @retval BEVH_ERR_NULL @p mgr was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p mgr was not initialized.
  * @retval BEVH_ERR_NOT_FOUND No timer with @p timer_id exists.
  */
 bevh_status_t bevh_timer_stop(bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id);
@@ -286,7 +279,6 @@ bevh_status_t bevh_timer_stop(bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id);
  *
  * @retval BEVH_OK Timer was restarted.
  * @retval BEVH_ERR_NULL @p mgr was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p mgr was not initialized.
  * @retval BEVH_ERR_NOT_FOUND No timer with @p timer_id exists.
  * @retval BEVH_ERR_INVALID_CONFIG Timer exists but has zero period or invalid
  *         event ID.
@@ -327,7 +319,7 @@ void bevh_timer_tick(bevh_timer_mgr_t *mgr, bevh_tick_t elapsed_ticks);
  * @param timer_id Timer ID to query.
  *
  * @retval true Timer exists and is active.
- * @retval false Manager is NULL, uninitialized, timer was not found, or timer is
+ * @retval false Manager is NULL, timer was not found, or timer is
  *         inactive.
  */
 bool bevh_timer_is_active(const bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id);
@@ -338,7 +330,7 @@ bool bevh_timer_is_active(const bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id)
  * @param mgr Timer manager object.
  * @param timer_id Timer ID to query.
  *
- * @return Remaining ticks, or 0 if manager is NULL, uninitialized, timer was not
+ * @return Remaining ticks, or 0 if manager is NULL, timer was not
  *         found, or timer is inactive.
  */
 bevh_tick_t bevh_timer_remaining(const bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id);
@@ -348,7 +340,7 @@ bevh_tick_t bevh_timer_remaining(const bevh_timer_mgr_t *mgr, bevh_timer_id_t ti
  *
  * @param mgr Timer manager object.
  *
- * @return Timer capacity, or 0 if @p mgr is NULL or uninitialized.
+ * @return Timer capacity, or 0 if @p mgr is NULL.
  */
 bevh_count_t bevh_timer_capacity(const bevh_timer_mgr_t *mgr);
 

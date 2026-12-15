@@ -126,16 +126,8 @@ bevh_status_t bevh_timer_mgr_init(bevh_timer_mgr_t *mgr, bevh_timer_t *timers, b
         return BEVH_ERR_NULL;
     }
 
-    if(mgr->initialized) {
-        return BEVH_ERR_ALREADY_INITIALIZED;
-    }
-
     if (capacity == 0) {
         return BEVH_ERR_INVALID_ARG;
-    }
-
-    if(!queue->initialized) {
-        return BEVH_ERR_INVALID_CONFIG;
     }
 
     mgr->timers = timers;
@@ -146,17 +138,11 @@ bevh_status_t bevh_timer_mgr_init(bevh_timer_mgr_t *mgr, bevh_timer_t *timers, b
         bevh_timer_clear(&timers[i]);
     }
 
-    mgr->initialized = true;
-
     return BEVH_OK;
 }
 bevh_status_t bevh_timer_start(bevh_timer_mgr_t *mgr, const bevh_timer_config_t *cfg) {
     if((mgr == NULL) || (cfg == NULL)) {
         return BEVH_ERR_NULL;
-    }
-
-    if(mgr->initialized == false) {
-        return BEVH_ERR_NOT_INITIALIZED;
     }
 
     if((cfg->timer_id == BEVH_TIMER_ID_NONE) || (cfg->event_id == BEVH_EVENT_NONE)) {
@@ -199,10 +185,6 @@ bevh_status_t bevh_timer_stop(bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id) {
         return BEVH_ERR_NULL;
     }
 
-    if(!mgr->initialized) {
-        return BEVH_ERR_NOT_INITIALIZED;
-    }
-
     if(timer_id == BEVH_TIMER_ID_NONE) {
         return BEVH_ERR_INVALID_ARG;
     }
@@ -218,10 +200,6 @@ bevh_status_t bevh_timer_stop(bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id) {
 bevh_status_t bevh_timer_restart(bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id) {
     if(mgr == NULL) {
         return BEVH_ERR_NULL;
-    }
-
-    if(!mgr->initialized) {
-        return BEVH_ERR_NOT_INITIALIZED;
     }
 
     if(timer_id == BEVH_TIMER_ID_NONE) {
@@ -244,7 +222,7 @@ bevh_status_t bevh_timer_restart(bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id
     return BEVH_OK;
 }
 bool bevh_timer_is_active(const bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id) {
-    if((mgr == NULL) || (!mgr->initialized) || (timer_id == BEVH_TIMER_ID_NONE)) {
+    if((mgr == NULL) || (timer_id == BEVH_TIMER_ID_NONE)) {
         return false;
     }
 
@@ -256,7 +234,7 @@ bool bevh_timer_is_active(const bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id)
     return timer->active;
 }
 bevh_tick_t bevh_timer_remaining(const bevh_timer_mgr_t *mgr, bevh_timer_id_t timer_id) {
-    if((mgr == NULL) || (!mgr->initialized) || (timer_id == BEVH_TIMER_ID_NONE)) {
+    if((mgr == NULL) || (timer_id == BEVH_TIMER_ID_NONE)) {
         return (bevh_tick_t)0u;
     }
 
@@ -268,14 +246,14 @@ bevh_tick_t bevh_timer_remaining(const bevh_timer_mgr_t *mgr, bevh_timer_id_t ti
     return timer->remaining_ticks;
 }
 bevh_count_t bevh_timer_capacity(const bevh_timer_mgr_t *mgr) {
-    if((mgr == NULL) || (!mgr->initialized)) {
+    if(mgr == NULL) {
         return (bevh_count_t)0u;
     }
 
     return mgr->capacity;
 }
 void bevh_timer_tick(bevh_timer_mgr_t *mgr, bevh_tick_t elapsed_ticks) {
-    if((mgr != NULL) && mgr->initialized && (elapsed_ticks != 0u)) {
+    if((mgr != NULL) && (elapsed_ticks != 0u)) {
         for(bevh_count_t i = 0u; i < mgr->capacity; i++) {
             bevh_timer_process_one(mgr, &mgr->timers[i], elapsed_ticks);
         }

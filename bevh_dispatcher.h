@@ -80,10 +80,11 @@ typedef struct {
  * The dispatcher uses a user-supplied fixed-size array of
  * @ref bevh_handler_entry_t entries. It does not allocate memory internally.
  *
- * A dispatcher object must be zero-initialized before the first call to
- * @ref bevh_dispatcher_init. Static storage duration objects satisfy this
- * requirement automatically. Stack or dynamically supplied objects must be
- * cleared by the application before first initialization.
+ * @pre Call @ref bevh_dispatcher_init successfully before using any operational API.
+ * No prior zero-initialization is required. Initialization/reinitialization
+ * requires exclusive access and resets module state. On failure, do not use
+ * the object until initialization succeeds. Storage and configuration must
+ * remain valid as documented; do not mutate internal members or copy live contexts.
  */
 typedef struct {
     /**
@@ -104,17 +105,12 @@ typedef struct {
      */
     bevh_count_t count;
 
-    /**
-     * @brief True after successful initialization.
-     */
-    bool initialized;
 } bevh_dispatcher_t;
 
 /**
  * @brief Initialize an event dispatcher.
  *
- * The dispatcher object must be zero-initialized before the first initialization
- * attempt. The handler buffer is cleared during initialization, even when the
+ * The handler buffer is cleared during initialization, even when the
  * application plans to load a static subscription table afterward.
  *
  * @param d Dispatcher object to initialize.
@@ -124,7 +120,6 @@ typedef struct {
  * @retval BEVH_OK Dispatcher initialized successfully.
  * @retval BEVH_ERR_NULL @p d or @p handlers was NULL.
  * @retval BEVH_ERR_INVALID_ARG @p capacity was zero.
- * @retval BEVH_ERR_ALREADY_INITIALIZED @p d was already initialized.
  */
 bevh_status_t bevh_dispatcher_init(bevh_dispatcher_t *d, bevh_handler_entry_t *handlers, bevh_count_t capacity);
 
@@ -141,7 +136,6 @@ bevh_status_t bevh_dispatcher_init(bevh_dispatcher_t *d, bevh_handler_entry_t *h
  *
  * @retval BEVH_OK Handler was registered.
  * @retval BEVH_ERR_NULL @p d or @p handler was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p d was not initialized.
  * @retval BEVH_ERR_INVALID_ARG @p event_id was @ref BEVH_EVENT_NONE.
  * @retval BEVH_ERR_BUSY The same subscription already exists.
  * @retval BEVH_ERR_FULL No free handler entry was available.
@@ -169,7 +163,6 @@ bevh_status_t bevh_dispatcher_subscribe(bevh_dispatcher_t *d, bevh_event_id_t ev
  *
  * @retval BEVH_OK All used table entries were registered.
  * @retval BEVH_ERR_NULL @p d or @p table was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p d was not initialized.
  * @retval BEVH_ERR_INVALID_ARG @p count was zero, or a used table entry had
  *         @ref BEVH_EVENT_NONE.
  * @retval BEVH_ERR_INVALID_CONFIG A used table entry had a NULL handler.
@@ -191,7 +184,6 @@ bevh_status_t bevh_dispatcher_subscribe_table(bevh_dispatcher_t *d, const bevh_h
  *
  * @retval BEVH_OK Handler subscription was removed.
  * @retval BEVH_ERR_NULL @p d or @p handler was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p d was not initialized.
  * @retval BEVH_ERR_INVALID_ARG @p event_id was @ref BEVH_EVENT_NONE.
  * @retval BEVH_ERR_NOT_FOUND No matching subscription was found.
  */
@@ -213,7 +205,6 @@ bevh_status_t bevh_dispatcher_unsubscribe(bevh_dispatcher_t *d, bevh_event_id_t 
  * @retval BEVH_OK Event was dispatched, or no handler was found and
  *         @ref BEVH_DISPATCH_MISSING_HANDLER_IS_ERROR is 0.
  * @retval BEVH_ERR_NULL @p d or @p event was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p d was not initialized.
  * @retval BEVH_ERR_INVALID_ARG @c event->id was @ref BEVH_EVENT_NONE.
  * @retval BEVH_ERR_NOT_FOUND No handler matched and
  *         @ref BEVH_DISPATCH_MISSING_HANDLER_IS_ERROR is 1.
@@ -225,7 +216,7 @@ bevh_status_t bevh_dispatcher_dispatch(bevh_dispatcher_t *d, const bevh_event_t 
  *
  * @param d Dispatcher object.
  *
- * @return Registered handler count, or 0 if @p d is NULL or uninitialized.
+ * @return Registered handler count, or 0 if @p d is NULL.
  */
 bevh_count_t bevh_dispatcher_count(const bevh_dispatcher_t *d);
 
@@ -234,7 +225,7 @@ bevh_count_t bevh_dispatcher_count(const bevh_dispatcher_t *d);
  *
  * @param d Dispatcher object.
  *
- * @return Handler capacity, or 0 if @p d is NULL or uninitialized.
+ * @return Handler capacity, or 0 if @p d is NULL.
  */
 bevh_count_t bevh_dispatcher_capacity(const bevh_dispatcher_t *d);
 
