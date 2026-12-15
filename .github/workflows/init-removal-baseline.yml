@@ -135,6 +135,34 @@ jobs:
             arm-none-eabi-nm -S --size-sort "$dir/fixture.elf" > "$dir/fixture.symbols"
             cat "$dir"/*.su
           done
+      - name: Linked LTO comparison and static instruction counts
+        shell: bash
+        env:
+          CPU: ${{ matrix.cpu }}
+          OPT: ${{ matrix.opt }}
+        run: |
+          set -euxo pipefail
+          for variant in before after; do
+            src=.
+            if [[ "$variant" == before ]]; then src=/tmp/bevh-before; fi
+            dir="build/arm/$variant"
+            flags=(-mcpu="$CPU" -mthumb -std=c11 "-$OPT" -flto -ffreestanding -ffunction-sections -fdata-sections -I"$src")
+            arm-none-eabi-gcc "${flags[@]}" -nostdlib -Wl,--gc-sections,-e,fixture_entry,-Ttext=0x08000000,-Map,"$dir/fixture-lto.map" tests/arm_flash_fixture.c "$src/bevh.c" "$src/bevh_event_queue.c" "$src/bevh_dispatcher.c" "$src/bevh_timer.c" -lgcc -o "$dir/fixture-lto.elf"
+            arm-none-eabi-size "$dir/fixture-lto.elf" | tee "$dir/linked-lto-size.txt"
+            arm-none-eabi-objdump -drwC "$dir/fixture-lto.elf" > "$dir/fixture-lto.dis"
+            arm-none-eabi-objdump -d --no-show-raw-insn "$dir/fixture.elf" | awk '
+              /^[[:xdigit:]]+ <[^>]+>:/ {
+                fn=$2; sub(/^</,"",fn); sub(/>:$/,"",fn); next
+              }
+              /^[[:space:]]*[[:xdigit:]]+:/ && fn ~ /^bevh_/ {
+                op=$2; if(op ~ /^[.]/) next;
+                n[fn]++; if(op ~ /^(b|bl|blx|bx|beq|bne|bcs|bhs|bcc|blo|bmi|bpl|bvs|bvc|bhi|bls|bge|blt|bgt|ble)([.]n)?$/) br[fn]++;
+              }
+              END {for(fn in n) printf "%s %d %d\n",fn,n[fn],br[fn]+0}
+            ' | sort | tee "$dir/static-insns.txt"
+            grep -Ei 'mrs.*primask|cpsid[[:space:]]+i|msr.*primask' "$dir/fixture.dis"
+            grep -Ei 'mrs.*primask|cpsid[[:space:]]+i|msr.*primask' "$dir/fixture-lto.dis"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
