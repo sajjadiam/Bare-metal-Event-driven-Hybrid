@@ -15,10 +15,6 @@ bevh_status_t bevh_dispatcher_init(bevh_dispatcher_t *d, bevh_handler_entry_t *h
         return BEVH_ERR_NULL;
     }
 
-    if(d->initialized) {
-        return BEVH_ERR_ALREADY_INITIALIZED;
-    }
-
     if(capacity == 0u) {
         return BEVH_ERR_INVALID_ARG;
     }
@@ -33,17 +29,11 @@ bevh_status_t bevh_dispatcher_init(bevh_dispatcher_t *d, bevh_handler_entry_t *h
         handlers[i].user = NULL;
         handlers[i].used = false;
     }
-    d->initialized = true;
-
     return BEVH_OK;
 }
 bevh_status_t bevh_dispatcher_subscribe(bevh_dispatcher_t *d, bevh_event_id_t event_id, bevh_event_handler_t handler, void *user) {
     if((d == NULL) || (handler == NULL)) {
         return BEVH_ERR_NULL;
-    }
-
-    if(!d->initialized) {
-        return BEVH_ERR_NOT_INITIALIZED;
     }
 
     if(event_id == BEVH_EVENT_NONE) {
@@ -82,10 +72,6 @@ bevh_status_t bevh_dispatcher_subscribe_table(bevh_dispatcher_t *d, const bevh_h
 
     if((d == NULL) || (table == NULL)) {
         return BEVH_ERR_NULL;
-    }
-
-    if(!d->initialized) {
-        return BEVH_ERR_NOT_INITIALIZED;
     }
 
     if(count == 0u) {
@@ -148,10 +134,6 @@ bevh_status_t bevh_dispatcher_unsubscribe(bevh_dispatcher_t *d, bevh_event_id_t 
         return BEVH_ERR_NULL;
     }
 
-    if(!d->initialized) {
-        return BEVH_ERR_NOT_INITIALIZED;
-    }
-
     if(event_id == BEVH_EVENT_NONE) {
         return BEVH_ERR_INVALID_ARG;
     }
@@ -179,10 +161,6 @@ bevh_status_t bevh_dispatcher_dispatch(bevh_dispatcher_t *d, const bevh_event_t 
         return BEVH_ERR_NULL;
     }
 
-    if(!d->initialized) {
-        return BEVH_ERR_NOT_INITIALIZED;
-    }
-
     if(event->id == BEVH_EVENT_NONE) {
         return BEVH_ERR_INVALID_ARG;
     }
@@ -205,14 +183,14 @@ bevh_status_t bevh_dispatcher_dispatch(bevh_dispatcher_t *d, const bevh_event_t 
     return BEVH_OK;
 }
 bevh_count_t bevh_dispatcher_count(const bevh_dispatcher_t *d) {
-    if((d == NULL) || (!d->initialized)) {
+    if(d == NULL) {
         return 0U;
     }
 
     return d->count;
 }
 bevh_count_t bevh_dispatcher_capacity(const bevh_dispatcher_t *d) {
-    if((d == NULL) || (!d->initialized)) {
+    if(d == NULL) {
         return 0U;
     }
 

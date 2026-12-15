@@ -29,13 +29,13 @@ extern "C" {
  * @struct bevh_event_queue_t
  * @brief Runtime object for a fixed-size event FIFO.
  *
- * The queue uses a ring buffer supplied by the caller. Public functions validate
- * initialization before using the queue.
+ * The queue uses a ring buffer supplied by the caller.
  *
- * A queue object must be zero-initialized before the first call to
- * @ref bevh_event_queue_init. Static storage duration objects satisfy this
- * requirement automatically. Stack or dynamically supplied objects must be
- * cleared by the application before first initialization.
+ * @pre Call @ref bevh_event_queue_init successfully before using any operational API.
+ * No prior zero-initialization is required. Initialization/reinitialization
+ * requires exclusive access and resets module state. On failure, do not use
+ * the object until initialization succeeds. Storage and configuration must
+ * remain valid as documented; do not mutate internal members or copy live contexts.
  */
 typedef struct {
     /**
@@ -45,6 +45,14 @@ typedef struct {
      * valid for the lifetime of the queue.
      */
     bevh_event_t *buffer;
+
+    /**
+     * @brief Number of events dropped because the queue was full.
+     *
+     * This counter must increment when a push operation fails with
+     * @ref BEVH_ERR_FULL.
+     */
+    volatile uint32_t overflow_count;
 
     /**
      * @brief Number of events that can be stored in @ref buffer.
@@ -82,13 +90,6 @@ typedef struct {
      */
     volatile bevh_count_t count;
 
-    /**
-     * @brief Number of events dropped because the queue was full.
-     *
-     * This counter must increment when a push operation fails with
-     * @ref BEVH_ERR_FULL.
-     */
-    volatile uint32_t overflow_count;
 
     /**
      * @brief Highest observed queue usage.
@@ -98,10 +99,6 @@ typedef struct {
      */
     bevh_count_t max_used;
 
-    /**
-     * @brief True after successful initialization.
-     */
-    bool initialized;
 
     /**
      * @brief Critical-section callbacks used to protect shared queue state.
@@ -112,9 +109,8 @@ typedef struct {
 /**
  * @brief Initialize a fixed-size event queue.
  *
- * The queue object must be zero-initialized before the first initialization
- * attempt. This is required because the initialization function checks the
- * existing @c initialized flag to reject accidental double initialization.
+ * Initialization validates the buffer capacity and critical callback pair,
+ * and resets indices and diagnostics. Do not change callbacks while in use.
  *
  * @param q Queue object to initialize.
  * @param buffer User-supplied event buffer.
@@ -126,7 +122,6 @@ typedef struct {
  *         when null critical sections are not allowed.
  * @retval BEVH_ERR_INVALID_ARG @p capacity was zero or not a power of two.
  * @retval BEVH_ERR_INVALID_CONFIG Critical-section callbacks were incomplete.
- * @retval BEVH_ERR_ALREADY_INITIALIZED @p q was already initialized.
  */
 bevh_status_t bevh_event_queue_init(bevh_event_queue_t *q,
                                     bevh_event_t *buffer,
@@ -144,7 +139,6 @@ bevh_status_t bevh_event_queue_init(bevh_event_queue_t *q,
  *
  * @retval BEVH_OK Event was queued.
  * @retval BEVH_ERR_NULL @p q or @p event was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p q was not initialized.
  * @retval BEVH_ERR_FULL Queue was full and the event was dropped.
  */
 bevh_status_t bevh_event_push(bevh_event_queue_t *q, const bevh_event_t *event);
@@ -160,7 +154,6 @@ bevh_status_t bevh_event_push(bevh_event_queue_t *q, const bevh_event_t *event);
  *
  * @retval BEVH_OK Event was queued.
  * @retval BEVH_ERR_NULL @p q or @p event was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p q was not initialized.
  * @retval BEVH_ERR_FULL Queue was full and the event was dropped.
  */
 bevh_status_t bevh_event_push_isr(bevh_event_queue_t *q, const bevh_event_t *event);
@@ -176,7 +169,6 @@ bevh_status_t bevh_event_push_isr(bevh_event_queue_t *q, const bevh_event_t *eve
  *
  * @retval BEVH_OK Event was popped.
  * @retval BEVH_ERR_NULL @p q or @p event was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p q was not initialized.
  * @retval BEVH_ERR_EMPTY Queue was empty.
  */
 bevh_status_t bevh_event_pop(bevh_event_queue_t *q, bevh_event_t *event);
@@ -197,7 +189,7 @@ void bevh_event_queue_clear(bevh_event_queue_t *q);
  *
  * @param q Queue object.
  *
- * @retval true Queue is NULL, uninitialized, or empty.
+ * @retval true Queue is NULL, or empty.
  * @retval false Queue contains at least one event.
  */
 bool bevh_event_queue_is_empty(const bevh_event_queue_t *q);
@@ -207,8 +199,8 @@ bool bevh_event_queue_is_empty(const bevh_event_queue_t *q);
  *
  * @param q Queue object.
  *
- * @retval true Queue is initialized and full.
- * @retval false Queue is NULL, uninitialized, or not full.
+ * @retval true Queue is non-NULL and full.
+ * @retval false Queue is NULL, or not full.
  */
 bool bevh_event_queue_is_full(const bevh_event_queue_t *q);
 
@@ -217,7 +209,7 @@ bool bevh_event_queue_is_full(const bevh_event_queue_t *q);
  *
  * @param q Queue object.
  *
- * @return Current event count, or 0 if @p q is NULL or uninitialized.
+ * @return Current event count, or 0 if @p q is NULL.
  */
 bevh_count_t bevh_event_queue_count(const bevh_event_queue_t *q);
 
@@ -226,7 +218,7 @@ bevh_count_t bevh_event_queue_count(const bevh_event_queue_t *q);
  *
  * @param q Queue object.
  *
- * @return Queue capacity, or 0 if @p q is NULL or uninitialized.
+ * @return Queue capacity, or 0 if @p q is NULL.
  */
 bevh_count_t bevh_event_queue_capacity(const bevh_event_queue_t *q);
 
@@ -235,7 +227,7 @@ bevh_count_t bevh_event_queue_capacity(const bevh_event_queue_t *q);
  *
  * @param q Queue object.
  *
- * @return Overflow counter, or 0 if @p q is NULL or uninitialized.
+ * @return Overflow counter, or 0 if @p q is NULL.
  */
 uint32_t bevh_event_queue_overflow_count(const bevh_event_queue_t *q);
 
@@ -244,7 +236,7 @@ uint32_t bevh_event_queue_overflow_count(const bevh_event_queue_t *q);
  *
  * @param q Queue object.
  *
- * @return Maximum observed count, or 0 if @p q is NULL or uninitialized.
+ * @return Maximum observed count, or 0 if @p q is NULL.
  */
 bevh_count_t bevh_event_queue_max_used(const bevh_event_queue_t *q);
 

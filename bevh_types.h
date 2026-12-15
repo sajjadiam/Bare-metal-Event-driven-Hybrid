@@ -35,7 +35,7 @@ extern "C" {
  *
  * Increment this when backward-compatible features are added.
  */
-#define BEVH_VERSION_MINOR    2u
+#define BEVH_VERSION_MINOR    3u
 
 /**
  * @def BEVH_VERSION_PATCH
@@ -131,10 +131,10 @@ typedef enum {
     /** A configuration object is incomplete or inconsistent. */
     BEVH_ERR_INVALID_CONFIG,
 
-    /** The object was used before successful initialization. */
+    /** Deprecated: reserved numeric value; lifecycle is a caller precondition. */
     BEVH_ERR_NOT_INITIALIZED,
 
-    /** The object is already initialized and cannot be initialized again. */
+    /** Deprecated: reserved numeric value; quiescent reinitialization is allowed. */
     BEVH_ERR_ALREADY_INITIALIZED,
 
     /** A fixed-size container has no free slot. */

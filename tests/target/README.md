@@ -13,7 +13,9 @@ cycle-counter callback.
 - Average cycles for `bevh_tick()` when timers expire and post events
 - ABI-specific `sizeof(...)` values and configured RAM usage
 
-## Cortex-M DWT Example
+## Cortex-M DWT Example (only on targets implementing CYCCNT)
+
+Cortex-M0/M0+ does not implement DWT CYCCNT. Use a free-running hardware timer with a known frequency or GPIO/logic-analyzer measurement instead; report timer ticks unless converted using the clock ratio.
 
 Use this in board/application test code, not inside the BEVH core.
 

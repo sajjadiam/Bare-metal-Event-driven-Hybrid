@@ -33,10 +33,11 @@ extern "C" {
  * manager. The buffers used by those modules are supplied by the application
  * during @ref bevh_init.
  *
- * A context object must be zero-initialized before the first call to
- * @ref bevh_init. Static storage duration objects satisfy this requirement
- * automatically. Stack or dynamically supplied objects must be cleared by the
- * application before first initialization.
+ * @pre Call @ref bevh_init successfully before using any operational API.
+ * No prior zero-initialization is required. Initialization/reinitialization
+ * requires exclusive access and resets module state. On failure, do not use
+ * the object until initialization succeeds. Storage and configuration must
+ * remain valid as documented; do not mutate internal members or copy live contexts.
  */
 typedef struct {
     /**
@@ -54,10 +55,6 @@ typedef struct {
      */
     bevh_timer_mgr_t timer_mgr;
 
-    /**
-     * @brief True after successful initialization.
-     */
-    bool initialized;
 } bevh_t;
 
 /**
@@ -113,7 +110,10 @@ typedef struct {
  * @brief Initialize a BEVH context.
  *
  * This initializes the event queue, dispatcher, and software timer manager using
- * application-supplied buffers.
+ * application-supplied buffers. On failure, a partially configured context
+ * may remain; retry init with valid configuration before any operational call.
+ * Enable event-producing interrupts only after successful init; disable and
+ * quiesce producers/consumers before reinitializing. Buffer contents may change.
  *
  * @param ctx BEVH context to initialize.
  * @param cfg Runtime configuration and buffers.
@@ -122,7 +122,6 @@ typedef struct {
  * @retval BEVH_ERR_NULL @p ctx, @p cfg, or a required buffer was NULL.
  * @retval BEVH_ERR_INVALID_ARG A supplied capacity was invalid.
  * @retval BEVH_ERR_INVALID_CONFIG A submodule configuration was invalid.
- * @retval BEVH_ERR_ALREADY_INITIALIZED @p ctx was already initialized.
  */
 bevh_status_t bevh_init(bevh_t *ctx, const bevh_config_runtime_t *cfg);
 
@@ -136,7 +135,6 @@ bevh_status_t bevh_init(bevh_t *ctx, const bevh_config_runtime_t *cfg);
  *
  * @retval BEVH_OK Event was queued.
  * @retval BEVH_ERR_NULL @p ctx or @p event was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p ctx was not initialized.
  * @retval BEVH_ERR_FULL Queue was full and the event was dropped.
  */
 bevh_status_t bevh_post(bevh_t *ctx, const bevh_event_t *event);
@@ -152,7 +150,6 @@ bevh_status_t bevh_post(bevh_t *ctx, const bevh_event_t *event);
  *
  * @retval BEVH_OK Event was queued.
  * @retval BEVH_ERR_NULL @p ctx or @p event was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p ctx was not initialized.
  * @retval BEVH_ERR_FULL Queue was full and the event was dropped.
  */
 bevh_status_t bevh_post_isr(bevh_t *ctx, const bevh_event_t *event);
@@ -169,7 +166,6 @@ bevh_status_t bevh_post_isr(bevh_t *ctx, const bevh_event_t *event);
  *
  * @retval BEVH_OK Handler was registered.
  * @retval BEVH_ERR_NULL @p ctx or @p handler was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p ctx was not initialized.
  * @retval BEVH_ERR_INVALID_ARG @p event_id was @ref BEVH_EVENT_NONE.
  * @retval BEVH_ERR_BUSY The same subscription already exists.
  * @retval BEVH_ERR_FULL No free handler entry was available.
@@ -269,7 +265,6 @@ void bevh_tick(bevh_t *ctx, bevh_tick_t elapsed_ticks);
  * @retval BEVH_OK One event was popped and dispatched successfully, or dispatch
  *         returned OK.
  * @retval BEVH_ERR_NULL @p ctx was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p ctx was not initialized.
  * @retval BEVH_ERR_EMPTY No event was available.
  * @retval BEVH_ERR_NOT_FOUND No handler matched and dispatcher configuration
  *         treats missing handlers as an error.
@@ -293,7 +288,6 @@ bevh_status_t bevh_run_once(bevh_t *ctx);
  * @retval BEVH_OK No processing error occurred. The queue may have become empty
  *         or the configured per-call event budget may have been reached.
  * @retval BEVH_ERR_NULL @p ctx was NULL.
- * @retval BEVH_ERR_NOT_INITIALIZED @p ctx was not initialized.
  * @retval BEVH_ERR_NOT_FOUND A dispatch operation failed because no handler
  *         matched and dispatcher configuration treats that as an error.
  * @retval BEVH_ERR_INVALID_ARG A popped event was invalid.

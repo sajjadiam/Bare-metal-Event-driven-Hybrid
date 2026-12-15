@@ -12,8 +12,8 @@ _Static_assert(offsetof(bevh_handler_entry_t, handler) == 0u, "bevh_handler_entr
 _Static_assert(offsetof(bevh_handler_entry_t, user) == 4u, "bevh_handler_entry_t.user offset");
 _Static_assert(offsetof(bevh_handler_entry_t, event_id) == 8u, "bevh_handler_entry_t.event_id offset");
 _Static_assert(offsetof(bevh_handler_entry_t, used) == 10u, "bevh_handler_entry_t.used offset");
-_Static_assert(sizeof(bevh_dispatcher_t) == 12u, "bevh_dispatcher_t size");
-_Static_assert(sizeof(bevh_event_queue_t) == 36u, "bevh_event_queue_t size");
+_Static_assert(sizeof(bevh_dispatcher_t) == 8u, "bevh_dispatcher_t size");
+_Static_assert(sizeof(bevh_event_queue_t) == 32u, "bevh_event_queue_t size");
 _Static_assert(sizeof(bevh_timer_t) == 28u, "bevh_timer_t size");
 _Static_assert(offsetof(bevh_timer_t, remaining_ticks) == 0u, "bevh_timer_t.remaining_ticks offset");
 _Static_assert(offsetof(bevh_timer_t, period_ticks) == 4u, "bevh_timer_t.period_ticks offset");
@@ -37,9 +37,8 @@ _Static_assert(sizeof(bevh_timer_mgr_t) == 12u, "bevh_timer_mgr_t size");
 _Static_assert(offsetof(bevh_timer_mgr_t, timers) == 0u, "bevh_timer_mgr_t.timers offset");
 _Static_assert(offsetof(bevh_timer_mgr_t, queue) == 4u, "bevh_timer_mgr_t.queue offset");
 _Static_assert(offsetof(bevh_timer_mgr_t, capacity) == 8u, "bevh_timer_mgr_t.capacity offset");
-_Static_assert(offsetof(bevh_timer_mgr_t, initialized) == 10u, "bevh_timer_mgr_t.initialized offset");
 _Static_assert(sizeof(bevh_critical_t) == 12u, "bevh_critical_t size");
-_Static_assert(sizeof(bevh_t) == 64u, "bevh_t size");
+_Static_assert(sizeof(bevh_t) == 52u, "bevh_t size");
 _Static_assert(sizeof(bevh_config_runtime_t) == 32u, "bevh_config_runtime_t size");
 _Static_assert(offsetof(bevh_config_runtime_t, event_buffer) == 0u, "bevh_config_runtime_t.event_buffer offset");
 _Static_assert(offsetof(bevh_config_runtime_t, handler_buffer) == 4u, "bevh_config_runtime_t.handler_buffer offset");
@@ -48,3 +47,8 @@ _Static_assert(offsetof(bevh_config_runtime_t, critical) == 12u, "bevh_config_ru
 _Static_assert(offsetof(bevh_config_runtime_t, event_capacity) == 24u, "bevh_config_runtime_t.event_capacity offset");
 _Static_assert(offsetof(bevh_config_runtime_t, handler_capacity) == 26u, "bevh_config_runtime_t.handler_capacity offset");
 _Static_assert(offsetof(bevh_config_runtime_t, timer_capacity) == 28u, "bevh_config_runtime_t.timer_capacity offset");
+
+_Static_assert(_Alignof(bevh_t) == 4u, "bevh_t alignment");
+_Static_assert(_Alignof(bevh_event_queue_t) == 4u, "bevh_event_queue_t alignment");
+_Static_assert(_Alignof(bevh_dispatcher_t) == 4u, "bevh_dispatcher_t alignment");
+_Static_assert(_Alignof(bevh_timer_mgr_t) == 4u, "bevh_timer_mgr_t alignment");

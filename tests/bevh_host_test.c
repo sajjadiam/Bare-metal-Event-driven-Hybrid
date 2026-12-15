@@ -46,7 +46,7 @@ static void test_critical_exit(bevh_critical_state_t state, void *user) {
         stats->exit_count++;
     }
 
-    (void)state;
+    if(state != 0x55u) { abort(); }
 }
 
 static void test_expect(int condition, const char *message) {
@@ -215,7 +215,7 @@ static void test_timer(void) {
 }
 
 static void test_core(void) {
-    bevh_t ctx = {0};
+    bevh_t ctx;
     bevh_event_t event_buffer[TEST_QUEUE_CAPACITY];
     bevh_handler_entry_t handler_buffer[TEST_HANDLER_CAPACITY];
     bevh_timer_t timer_buffer[TEST_TIMER_CAPACITY];
@@ -265,6 +265,14 @@ static void test_core(void) {
                 "bounded core run returns on an empty queue");
     test_expect(processed == 0u,
                 "bounded empty core run reports zero processed events");
+    test_expect(bevh_post_isr(&ctx, &event) == BEVH_OK, "ISR post before quiescent reset");
+    cfg.timer_capacity = 0u;
+    test_expect(bevh_init(&ctx, &cfg) == BEVH_ERR_INVALID_ARG, "invalid init fails");
+    cfg.timer_capacity = TEST_TIMER_CAPACITY;
+    test_expect(bevh_init(&ctx, &cfg) == BEVH_OK, "retry init succeeds");
+    test_expect(bevh_event_queue_count(&ctx.queue) == 0u, "reset empties queue");
+    test_expect(bevh_dispatcher_count(&ctx.dispatcher) == 0u, "reset removes subscriptions");
+    test_expect(bevh_init(&ctx, &cfg) == BEVH_OK, "quiescent reinit succeeds");
 }
 
 static double test_seconds_since(clock_t start, clock_t end) {
@@ -338,7 +346,7 @@ static void bench_functions(void) {
 
     test_expect(bevh_timer_mgr_init(&timer_mgr, timer_buffer, TEST_TIMER_CAPACITY, &queue) == BEVH_OK,
                 "bench timer manager init succeeds");
-    timer_cfg.delay_ticks = 1000000u;
+    timer_cfg.delay_ticks = TEST_BENCH_ITERS + 1u;
     timer_cfg.periodic = true;
     timer_cfg.event_id = TEST_EVT_TIMER;
     timer_cfg.source = 3u;
@@ -381,7 +389,6 @@ static void bench_functions(void) {
     core_cfg.timer_capacity = TEST_TIMER_CAPACITY;
     core_cfg.critical = critical;
 
-    ctx.initialized = false;
     test_expect(bevh_init(&ctx, &core_cfg) == BEVH_OK, "bench core init succeeds");
     test_expect(bevh_subscribe(&ctx, TEST_EVT_A, test_handler_a, &handler_stats) == BEVH_OK,
                 "bench core subscribe succeeds");
@@ -406,7 +413,8 @@ static void print_ram_model(void) {
     const size_t timer_ram = sizeof(bevh_timer_mgr_t) +
                              (sizeof(bevh_timer_t) * (size_t)BEVH_MAX_TIMERS);
     const size_t context_ram = sizeof(bevh_t);
-    const size_t total_default_ram = queue_ram + dispatcher_ram + timer_ram + context_ram;
+    const size_t total_default_ram = queue_ram + dispatcher_ram + timer_ram + context_ram -
+                                     sizeof(bevh_event_queue_t) - sizeof(bevh_dispatcher_t) - sizeof(bevh_timer_mgr_t);
 
     printf("SIZE sizeof(bevh_event_t)          %lu bytes\n", (unsigned long)sizeof(bevh_event_t));
     printf("SIZE sizeof(bevh_event_queue_t)    %lu bytes\n", (unsigned long)sizeof(bevh_event_queue_t));
