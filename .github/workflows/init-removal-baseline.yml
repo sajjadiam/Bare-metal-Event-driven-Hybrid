@@ -38,6 +38,8 @@ jobs:
           "$CC" "${flags[@]}" -DBEVH_TIMER_ENABLE_CATCHUP="$CATCHUP" tests/bevh_host_test.c "${sources[@]}" -o /tmp/bevh_host
           "$CC" "${flags[@]}" -fsyntax-only tests/target/bevh_target_bench.c
           timeout 90s /tmp/bevh_host
+          "$CC" "${flags[@]}" -DBEVH_TIMER_ENABLE_CATCHUP="$CATCHUP" tests/bevh_lifecycle_test.c "${sources[@]}" -o /tmp/bevh_lifecycle
+          timeout 90s /tmp/bevh_lifecycle
   config-compile:
     runs-on: ubuntu-latest
     strategy:
@@ -61,7 +63,8 @@ jobs:
             missing-handler-error) define=BEVH_DISPATCH_MISSING_HANDLER_IS_ERROR=1 ;;
             drain) define=BEVH_RUN_MAX_EVENTS_PER_CALL=0 ;;
           esac
-          "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wcast-align -I. -D"$define" -fsyntax-only bevh.c bevh_event_queue.c bevh_dispatcher.c bevh_timer.c
+          "$CC" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wcast-align -I. -D"$define" tests/bevh_lifecycle_test.c bevh.c bevh_event_queue.c bevh_dispatcher.c bevh_timer.c -o /tmp/bevh_config
+          timeout 90s /tmp/bevh_config
   arm:
     runs-on: ubuntu-latest
     strategy:
@@ -71,6 +74,8 @@ jobs:
         opt: [Os, O2]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install ARM GCC and binutils
         run: |
           sudo apt-get update
@@ -102,6 +107,34 @@ jobs:
           arm-none-eabi-objdump -drwC build/arm/bevh-core.o > build/arm/disassembly.txt
           arm-none-eabi-nm -S --size-sort build/arm/bevh-core.o > build/arm/symbols.txt
           cat build/arm/*.su
+      - name: Same-toolchain linked Flash comparison (link-only fixture)
+        shell: bash
+        env:
+          CPU: ${{ matrix.cpu }}
+          OPT: ${{ matrix.opt }}
+        run: |
+          set -euxo pipefail
+          git worktree add --detach /tmp/bevh-before 72f3ab8256f8dfaaeeb2de0d8485a0ee65d31371
+          for variant in before after; do
+            src=.
+            if [[ "$variant" == before ]]; then src=/tmp/bevh-before; fi
+            dir="build/arm/$variant"
+            mkdir -p "$dir"
+            flags=(-mcpu="$CPU" -mthumb -std=c11 "-$OPT" -ffreestanding -ffunction-sections -fdata-sections -fstack-usage -I"$src")
+            objs=()
+            for f in bevh.c bevh_event_queue.c bevh_dispatcher.c bevh_timer.c; do
+              obj="$dir/${f%.c}.o"
+              arm-none-eabi-gcc "${flags[@]}" -c "$src/$f" -o "$obj"
+              objs+=("$obj")
+            done
+            arm-none-eabi-gcc "${flags[@]}" -c tests/arm_flash_fixture.c -o "$dir/fixture.o"
+            arm-none-eabi-gcc -mcpu="$CPU" -mthumb -nostdlib -Wl,--gc-sections,-e,fixture_entry,-Ttext=0x08000000,-Map,"$dir/fixture.map" "$dir/fixture.o" "${objs[@]}" -lgcc -o "$dir/fixture.elf"
+            arm-none-eabi-size "$dir/fixture.elf" | tee "$dir/linked-size.txt"
+            arm-none-eabi-size -t "${objs[@]}" | tee "$dir/core-size.txt"
+            arm-none-eabi-objdump -drwC "$dir/fixture.elf" > "$dir/fixture.dis"
+            arm-none-eabi-nm -S --size-sort "$dir/fixture.elf" > "$dir/fixture.symbols"
+            cat "$dir"/*.su
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
