@@ -2,7 +2,9 @@ name: BEVH init-removal baseline
 
 on:
   push:
-    branches: [refactor/remove-init-flags]
+    branches: [main, refactor/remove-init-flags]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -128,7 +130,8 @@ jobs:
               objs+=("$obj")
             done
             arm-none-eabi-gcc "${flags[@]}" -c tests/arm_flash_fixture.c -o "$dir/fixture.o"
-            arm-none-eabi-gcc -mcpu="$CPU" -mthumb -nostdlib -Wl,--gc-sections,-e,fixture_entry,-Ttext=0x08000000,-Map,"$dir/fixture.map" "$dir/fixture.o" "${objs[@]}" -lgcc -o "$dir/fixture.elf"
+            arm-none-eabi-gcc "${flags[@]}" -fno-lto -c tests/arm_fixture_runtime.c -o "$dir/fixture-runtime.o"
+            arm-none-eabi-gcc -mcpu="$CPU" -mthumb -nostdlib -Wl,--gc-sections,-e,fixture_entry,-Ttext=0x08000000,-Map,"$dir/fixture.map" "$dir/fixture.o" "${objs[@]}" "$dir/fixture-runtime.o" -lgcc -o "$dir/fixture.elf"
             arm-none-eabi-size "$dir/fixture.elf" | tee "$dir/linked-size.txt"
             arm-none-eabi-size -t "${objs[@]}" | tee "$dir/core-size.txt"
             arm-none-eabi-objdump -drwC "$dir/fixture.elf" > "$dir/fixture.dis"
@@ -147,7 +150,7 @@ jobs:
             if [[ "$variant" == before ]]; then src=/tmp/bevh-before; fi
             dir="build/arm/$variant"
             flags=(-mcpu="$CPU" -mthumb -std=c11 "-$OPT" -flto -ffreestanding -ffunction-sections -fdata-sections -I"$src")
-            arm-none-eabi-gcc "${flags[@]}" -nostdlib -Wl,--gc-sections,-e,fixture_entry,-Ttext=0x08000000,-Map,"$dir/fixture-lto.map" tests/arm_flash_fixture.c "$src/bevh.c" "$src/bevh_event_queue.c" "$src/bevh_dispatcher.c" "$src/bevh_timer.c" -lgcc -o "$dir/fixture-lto.elf"
+            arm-none-eabi-gcc "${flags[@]}" -nostdlib -Wl,--gc-sections,-e,fixture_entry,-Ttext=0x08000000,-Map,"$dir/fixture-lto.map" tests/arm_flash_fixture.c "$src/bevh.c" "$src/bevh_event_queue.c" "$src/bevh_dispatcher.c" "$src/bevh_timer.c" "$dir/fixture-runtime.o" -lgcc -o "$dir/fixture-lto.elf"
             arm-none-eabi-size "$dir/fixture-lto.elf" | tee "$dir/linked-lto-size.txt"
             arm-none-eabi-objdump -drwC "$dir/fixture-lto.elf" > "$dir/fixture-lto.dis"
             arm-none-eabi-objdump -d --no-show-raw-insn "$dir/fixture.elf" | awk '
