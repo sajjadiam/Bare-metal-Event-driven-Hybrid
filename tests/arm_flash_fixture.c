@@ -1,5 +1,15 @@
 /* Link-only ARM fixture: not a bootable image. */
 #include "bevh.h"
+/* Freestanding link fixture only: GCC may lower aggregate initialization
+ * to memset even under -ffreestanding. Volatile prevents loop recognition. */
+void *memset(void *dst, int value, size_t count) {
+    volatile unsigned char *p = dst;
+    while (count != 0u) {
+        *p++ = (unsigned char)value;
+        count--;
+    }
+    return dst;
+}
 static bevh_t ctx;
 static bevh_event_t events[32];
 static bevh_handler_entry_t handlers[16];
